@@ -25,7 +25,7 @@ Hex = { git = "https://github.com/idyll-org/Hex", branch = "main" }
 
 ## Use
 
-```idyll
+```idris
 use Std.Bytes (bytesToString)
 use Hex (encodeString, decode, errorMessage)
 

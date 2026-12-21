@@ -1,0 +1,151 @@
+-- Hex: bytes as hexadecimal text and back, as Rust's `hex` crate does it,
+-- errors word for word.
+--
+-- Copyright (c) 2013-2014 The Rust Project Developers, (c) 2015-2020 The
+-- rust-hex Developers, and the Idyll port's authors. Dual-licensed under
+-- Apache-2.0 or MIT: see COPYRIGHT.
+
+use Std.St as St
+use Std.Bytes (stringToBytes, bytesToString)
+use Hex.Tables (quotedBytes)
+
+-- Why hex text could not be decoded, or bytes encoded.
+@pub
+data FromHexError
+  -- A byte that is not a hex digit, taken as a character, and where it is.
+  = InvalidHexCharacter Char Int
+  -- An odd number of digits.
+    | OddLength
+  -- The output is not the size the input needs.
+    | InvalidStringLength
+
+-- The length of the entry in `table` (`quotedBytes`) at `i`: 3 base-64
+-- digits.
+fieldAt : String -> Int -> Int
+fieldAt table i = let d = \k -> stringByteAt table (i + k) - 48 in (d 0 * 64 + d 1) * 64 + d 2
+
+-- Where the entry for byte `b` in `table` starts, looking from byte `k`'s at
+-- `at`.
+@terminating
+seek : String -> Int -> Int -> Int -> Int
+seek table b k at = if k >= b then at else seek table b (k + 1) (at + 3 + fieldAt table at)
+
+-- How Rust's `{:?}` writes byte `b` taken as a character. (The table is
+-- taken once and passed on, as a top-level definition is computed again
+-- wherever it is used.)
+quoted : Int -> String
+quoted b =
+  let
+    table = quotedBytes
+  in let at = seek table b 0 0 in stringSlice table (at + 3) (at + 3 + fieldAt table at)
+
+-- The crate's text for `e`.
+@pub
+errorMessage : FromHexError -> String
+errorMessage e =
+  case e of
+    FromHexError.InvalidHexCharacter c index ->
+      "Invalid character ${quoted (charCode c)} at position ${index}"
+    FromHexError.OddLength -> "Odd number of digits"
+    FromHexError.InvalidStringLength -> "Invalid string length"
+
+-- Each byte of `input` as two digits from `table`.
+digitsOf : String -> Array UInt8 -> Array UInt8
+digitsOf table input =
+  let
+    n = arrayLen input
+  in St.freeze (St.forRange 0 n (\i buf ->
+    let
+      b = toInt (arrayGetOr (toUInt8 0) input i)
+    in St.set (St.set buf (2 * i) (toUInt8 (stringByteAt table (b / 16)))) (2 * i + 1) (toUInt8 (stringByteAt table (b % 16)))) (St.newArray (2 * n) (toUInt8 0)))
+
+-- `input` as lower-case hex.
+@pub
+encode : Array UInt8 -> String
+encode input = bytesToString (digitsOf "0123456789abcdef" input)
+
+-- `input` as upper-case hex.
+@pub
+encodeUpper : Array UInt8 -> String
+encodeUpper input = bytesToString (digitsOf "0123456789ABCDEF" input)
+
+-- The UTF-8 of `s`, as lower-case hex.
+@pub
+encodeString : String -> String
+encodeString s = encode (stringToBytes s)
+
+-- `input` as lower-case hex, written into an output `size` bytes long, which
+-- must be exactly twice `input`'s length.
+@pub
+encodeToSlice : Array UInt8 -> Int -> Result FromHexError String
+encodeToSlice input size =
+  if arrayLen input * 2 != size then Err FromHexError.InvalidStringLength else Ok (encode input)
+
+-- The value of hex digit `b`, which is at `index`.
+val : UInt8 -> Int -> Result FromHexError Int
+val b index =
+  let
+    c = toInt b
+  in if c >= 65 and c <= 70
+    then Ok (c - 55)
+    else if c >= 97 and c <= 102
+      then Ok (c - 87)
+      else if c >= 48 and c <= 57
+        then Ok (c - 48)
+        else Err (FromHexError.InvalidHexCharacter (charFromCode c) index)
+
+-- The digit at `i` of `input`, as `val` checks it.
+valAt : Array UInt8 -> Int -> Result FromHexError Int
+valAt input i = val (arrayGetOr (toUInt8 0) input i) i
+
+-- The first bad digit of the pairs from pair `k` to `count`, in order.
+@terminating
+checkPairs : Array UInt8 -> Int -> Int -> Result FromHexError ()
+checkPairs input count k =
+  if k >= count
+    then Ok ()
+    else case valAt input (2 * k) of
+      Err e -> Err e
+      Ok _ ->
+        case valAt input (2 * k + 1) of
+          Err e -> Err e
+          Ok _ -> checkPairs input count (k + 1)
+
+-- The value of the digit at `i`, known to be good.
+digit : Array UInt8 -> Int -> Int
+digit input i =
+  case valAt input i of
+    Ok v -> v
+    Err _ -> 0
+
+-- The first `count` pairs of digits of `input` as bytes.
+decodePairs : Array UInt8 -> Int -> Result FromHexError (Array UInt8)
+decodePairs input count =
+  case checkPairs input count 0 of
+    Err e -> Err e
+    Ok _ ->
+      Ok (St.freeze (St.forRange 0 count (\k buf ->
+        St.set buf k (toUInt8 (digit input (2 * k) * 16 + digit input (2 * k + 1)))) (St.newArray count (toUInt8 0))))
+
+-- `input`'s hex digits as bytes.
+@pub
+decodeBytes : Array UInt8 -> Result FromHexError (Array UInt8)
+decodeBytes input =
+  if arrayLen input % 2 != 0
+    then Err FromHexError.OddLength
+    else decodePairs input (arrayLen input / 2)
+
+-- The hex digits of `text` as bytes.
+@pub
+decode : String -> Result FromHexError (Array UInt8)
+decode text = decodeBytes (stringToBytes text)
+
+-- `input`'s hex digits as exactly `size` bytes.
+@pub
+decodeToSlice : Array UInt8 -> Int -> Result FromHexError (Array UInt8)
+decodeToSlice input size =
+  if arrayLen input % 2 != 0
+    then Err FromHexError.OddLength
+    else if arrayLen input / 2 != size
+      then Err FromHexError.InvalidStringLength
+      else decodePairs input size

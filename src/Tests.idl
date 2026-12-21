@@ -1,0 +1,135 @@
+-- The port against the crate: every case in `Cases.idl`, whose expected
+-- results came from calling hex itself, plus a few examples.
+
+use Std.Test (assertEq)
+use Std.St as St
+use Std.String as S
+use Std.Tuple (fst, snd)
+use Hex.Cases (cases)
+use Hex.Hex.*
+
+-- Every function below reads the cases from `c`, which is `cases` taken
+-- once: a top-level definition is computed again wherever it is used.
+
+digit : String -> Int -> Int
+digit c i = stringByteAt c i - 48
+
+@terminating
+numFrom : String -> Int -> Int -> Int -> Int -> Int
+numFrom c i n k acc = if k >= n then acc else numFrom c i n (k + 1) (acc * 64 + digit c (i + k))
+
+-- A base-64 number of `n` digits at `i`, and where the next field starts.
+num : String -> Int -> Int -> (Int, Int)
+num c i n = (numFrom c i n 0 0, i + n)
+
+-- A string, its length first, and where the next field starts.
+str : String -> Int -> (String, Int)
+str c i = let len = fst (num c i 3) in (S.slice c (i + 3) (i + 3 + len), i + 3 + len)
+
+hexValue : Int -> Int
+hexValue c = if c <= 57 then c - 48 else c - 87
+
+hexAt : String -> Int -> Int
+hexAt s i = hexValue (stringByteAt s i)
+
+-- Bytes from their hex digits, independently of the package.
+unhex : String -> Array UInt8
+unhex s =
+  St.freeze (St.forRange 0 (S.byteLength s / 2) (\k buf ->
+    St.set buf k (toUInt8 (hexAt s (2 * k) * 16 + hexAt s (2 * k + 1)))) (St.newArray (S.byteLength s / 2) (toUInt8 0)))
+
+-- A result at `i` as text, and where it ends.
+readResult : String -> Int -> (String, Int)
+readResult c i =
+  let
+    ok = num c i 1
+  in let v = str c (snd ok) in ((if fst ok == 1 then "ok " else "error ") ++ fst v, snd v)
+
+showResult : {a : Type} -> Result FromHexError a -> (a -> String) -> String
+showResult r shown =
+  case r of
+    Ok v -> "ok " ++ shown v
+    Err e -> "error " ++ errorMessage e
+
+-- One case: its input, the results the crate gave, the port's, and where
+-- the next case starts.
+runCase : String -> Int -> (String, List String, List String, Int)
+runCase c i =
+  let
+    kind = fst (num c i 1)
+  in if kind == 0
+    then let
+      input = str c (i + 1)
+    in let
+      lower = str c (snd input)
+    in let
+      upper = str c (snd lower)
+    in let
+      size = num c (snd upper) 2
+    in let
+      sliced = readResult c (snd size)
+    in let
+      b = unhex (fst input)
+    in (fst input, #[fst lower, fst upper, fst sliced], #[
+      encode b,
+      encodeUpper b,
+      showResult (encodeToSlice b (fst size)) (\s -> s)
+    ], snd sliced)
+    else let
+      input = str c (i + 1)
+    in let
+      decoded = readResult c (snd input)
+    in let
+      size = num c (snd decoded) 2
+    in let
+      sliced = readResult c (snd size)
+    in let
+      b = unhex (fst input)
+    in (fst input, #[fst decoded, fst sliced], #[
+      showResult (decodeBytes b) encode,
+      showResult (decodeToSlice b (fst size)) encode
+    ], snd sliced)
+
+-- The cases from `i` on where the port and the crate differ: (input,
+-- expected, actual).
+@terminating
+check
+   : String
+  -> Int
+  -> List (String, List String, List String)
+  -> List (String, List String, List String)
+check c i bad =
+  if i >= S.byteLength c
+    then bad
+    else case runCase c i of
+      (input, expected, got, next) ->
+        check c next (if expected == got then bad else (input, expected, got) :: bad)
+
+-- How many cases there are from `i` on.
+@terminating
+count : String -> Int -> Int -> Int
+count c i n =
+  if i >= S.byteLength c
+    then n
+    else case runCase c i of (input, expected, got, next) -> count c next (n + 1)
+
+@test
+resultsMatchTheCrate : () -> () ! Test
+resultsMatchTheCrate u =
+  assertEq (Std.Collections.List.take 3 (Std.Collections.List.reverse (check cases 0 #[]))) #[
+  ] "cases where the port and hex differ"
+
+@test
+allCasesAreRead : () -> () ! Test
+allCasesAreRead u = assertEq (count cases 0 0) 5400 "cases read"
+
+@test
+examples : () -> () ! Test
+examples u =
+  let
+    a = assertEq (encodeString "kiwi") "6b697769" "encode"
+  in let
+    b = assertEq (showResult (decode "6b697769") encode) "ok 6b697769" "decode"
+  in let
+    c = assertEq (showResult (decode "6b69776") encode) "error Odd number of digits" "odd"
+  in assertEq (showResult (decode "zz") encode) "error Invalid character 'z' at position 0" "invalid"

@@ -15,9 +15,9 @@ data FromHexError
   -- A byte that is not a hex digit, taken as a character, and where it is.
   = InvalidHexCharacter Char Int
   -- An odd number of digits.
-    | OddLength
+  | OddLength
   -- The output is not the size the input needs.
-    | InvalidStringLength
+  | InvalidStringLength
 
 -- The length of the entry in `table` (`quotedBytes`) at `i`: 3 base-64
 -- digits.

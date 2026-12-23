@@ -16,7 +16,9 @@ digit c i = stringByteAt c i - 48
 
 @terminating
 numFrom : String -> Int -> Int -> Int -> Int -> Int
-numFrom c i n k acc = if k >= n then acc else numFrom c i n (k + 1) (acc * 64 + digit c (i + k))
+numFrom c i n k acc
+  | k >= n = acc
+  | otherwise = numFrom c i n (k + 1) (acc * 64 + digit c (i + k))
 
 -- A base-64 number of `n` digits at `i`, and where the next field starts.
 num : String -> Int -> Int -> (Int, Int)
@@ -27,7 +29,9 @@ str : String -> Int -> (String, Int)
 str c i = let len = fst (num c i 3) in (S.slice c (i + 3) (i + 3 + len), i + 3 + len)
 
 hexValue : Int -> Int
-hexValue c = if c <= 57 then c - 48 else c - 87
+hexValue c
+  | c <= 57 = c - 48
+  | otherwise = c - 87
 
 hexAt : String -> Int -> Int
 hexAt s i = hexValue (stringByteAt s i)
@@ -98,20 +102,19 @@ check
   -> Int
   -> List (String, List String, List String)
   -> List (String, List String, List String)
-check c i bad =
-  if i >= S.byteLength c
-    then bad
-    else case runCase c i of
+check c i bad
+  | i >= S.byteLength c = bad
+  | otherwise =
+    case runCase c i of
       (input, expected, got, next) ->
         check c next (if expected == got then bad else (input, expected, got) :: bad)
 
 -- How many cases there are from `i` on.
 @terminating
 count : String -> Int -> Int -> Int
-count c i n =
-  if i >= S.byteLength c
-    then n
-    else case runCase c i of (input, expected, got, next) -> count c next (n + 1)
+count c i n
+  | i >= S.byteLength c = n
+  | otherwise = case runCase c i of (input, expected, got, next) -> count c next (n + 1)
 
 @test
 resultsMatchTheCrate : () -> () ! Test

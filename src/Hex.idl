@@ -28,7 +28,9 @@ fieldAt table i = let d = \k -> stringByteAt table (i + k) - 48 in (d 0 * 64 + d
 -- `at`.
 @terminating
 seek : String -> Int -> Int -> Int -> Int
-seek table b k at = if k >= b then at else seek table b (k + 1) (at + 3 + fieldAt table at)
+seek table b k at
+  | k >= b = at
+  | otherwise = seek table b (k + 1) (at + 3 + fieldAt table at)
 
 -- How Rust's `{:?}` writes byte `b` taken as a character. (The table is
 -- taken once and passed on, as a top-level definition is computed again
@@ -78,8 +80,9 @@ encodeString s = encode (stringToBytes s)
 -- must be exactly twice `input`'s length.
 @pub
 encodeToSlice : Array UInt8 -> Int -> Result FromHexError String
-encodeToSlice input size =
-  if arrayLen input * 2 != size then Err FromHexError.InvalidStringLength else Ok (encode input)
+encodeToSlice input size
+  | arrayLen input * 2 != size = Err FromHexError.InvalidStringLength
+  | otherwise = Ok (encode input)
 
 -- The value of hex digit `b`, which is at `index`.
 val : UInt8 -> Int -> Result FromHexError Int
@@ -101,10 +104,10 @@ valAt input i = val (arrayGetOr (toUInt8 0) input i) i
 -- The first bad digit of the pairs from pair `k` to `count`, in order.
 @terminating
 checkPairs : Array UInt8 -> Int -> Int -> Result FromHexError ()
-checkPairs input count k =
-  if k >= count
-    then Ok ()
-    else case valAt input (2 * k) of
+checkPairs input count k
+  | k >= count = Ok ()
+  | otherwise =
+    case valAt input (2 * k) of
       Err e -> Err e
       Ok _ ->
         case valAt input (2 * k + 1) of
@@ -130,10 +133,9 @@ decodePairs input count =
 -- `input`'s hex digits as bytes.
 @pub
 decodeBytes : Array UInt8 -> Result FromHexError (Array UInt8)
-decodeBytes input =
-  if arrayLen input % 2 != 0
-    then Err FromHexError.OddLength
-    else decodePairs input (arrayLen input / 2)
+decodeBytes input
+  | arrayLen input % 2 != 0 = Err FromHexError.OddLength
+  | otherwise = decodePairs input (arrayLen input / 2)
 
 -- The hex digits of `text` as bytes.
 @pub
@@ -143,9 +145,7 @@ decode text = decodeBytes (stringToBytes text)
 -- `input`'s hex digits as exactly `size` bytes.
 @pub
 decodeToSlice : Array UInt8 -> Int -> Result FromHexError (Array UInt8)
-decodeToSlice input size =
-  if arrayLen input % 2 != 0
-    then Err FromHexError.OddLength
-    else if arrayLen input / 2 != size
-      then Err FromHexError.InvalidStringLength
-      else decodePairs input size
+decodeToSlice input size
+  | arrayLen input % 2 != 0 = Err FromHexError.OddLength
+  | arrayLen input / 2 != size = Err FromHexError.InvalidStringLength
+  | otherwise = decodePairs input size

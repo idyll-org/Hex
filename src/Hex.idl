@@ -39,7 +39,8 @@ quoted : Int -> String
 quoted b =
   let
     table = quotedBytes
-  in let at = seek table b 0 0 in stringSlice table (at + 3) (at + 3 + fieldAt table at)
+    at = seek table b 0 0
+  in stringSlice table (at + 3) (at + 3 + fieldAt table at)
 
 -- The crate's text for `e`.
 @pub

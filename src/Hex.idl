@@ -37,9 +37,8 @@ seek table b k at
 -- wherever it is used.)
 quoted : Int -> String
 quoted b =
-  let
-    table = quotedBytes
-    at = seek table b 0 0
+  let table = quotedBytes
+      at = seek table b 0 0
   in stringSlice table (at + 3) (at + 3 + fieldAt table at)
 
 -- The crate's text for `e`.
@@ -55,11 +54,9 @@ errorMessage e =
 -- Each byte of `input` as two digits from `table`.
 digitsOf : String -> Array UInt8 -> Array UInt8
 digitsOf table input =
-  let
-    n = arrayLen input
+  let n = arrayLen input
   in St.freeze (St.forRange 0 n (\i buf ->
-    let
-      b = toInt (arrayGetOr (toUInt8 0) input i)
+    let b = toInt (arrayGetOr (toUInt8 0) input i)
     in St.set (St.set buf (2 * i) (toUInt8 (stringByteAt table (b / 16)))) (2 * i + 1) (toUInt8 (stringByteAt table (b % 16)))) (St.newArray (2 * n) (toUInt8 0)))
 
 -- `input` as lower-case hex.

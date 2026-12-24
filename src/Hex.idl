@@ -87,16 +87,13 @@ encodeToSlice input size
 
 -- The value of hex digit `b`, which is at `index`.
 val : UInt8 -> Int -> Result FromHexError Int
-val b index =
-  let
+val b index
+  | c >= 65 and c <= 70 = Ok (c - 55)
+  | c >= 97 and c <= 102 = Ok (c - 87)
+  | c >= 48 and c <= 57 = Ok (c - 48)
+  | otherwise = Err (FromHexError.InvalidHexCharacter (charFromCode c) index)
+  where
     c = toInt b
-  in if c >= 65 and c <= 70
-    then Ok (c - 55)
-    else if c >= 97 and c <= 102
-      then Ok (c - 87)
-      else if c >= 48 and c <= 57
-        then Ok (c - 48)
-        else Err (FromHexError.InvalidHexCharacter (charFromCode c) index)
 
 -- The digit at `i` of `input`, as `val` checks it.
 valAt : Array UInt8 -> Int -> Result FromHexError Int

@@ -47,7 +47,8 @@ readResult : String -> Int -> (String, Int)
 readResult c i =
   let
     ok = num c i 1
-  in let v = str c (snd ok) in ((if fst ok == 1 then "ok " else "error ") ++ fst v, snd v)
+    v = str c (snd ok)
+  in ((if fst ok == 1 then "ok " else "error ") ++ fst v, snd v)
 
 showResult : {a : Type} -> Result FromHexError a -> (a -> String) -> String
 showResult r shown =
@@ -64,15 +65,10 @@ runCase c i =
   in if kind == 0
     then let
       input = str c (i + 1)
-    in let
       lower = str c (snd input)
-    in let
       upper = str c (snd lower)
-    in let
       size = num c (snd upper) 2
-    in let
       sliced = readResult c (snd size)
-    in let
       b = unhex (fst input)
     in (fst input, #[fst lower, fst upper, fst sliced], #[
       encode b,
@@ -81,13 +77,9 @@ runCase c i =
     ], snd sliced)
     else let
       input = str c (i + 1)
-    in let
       decoded = readResult c (snd input)
-    in let
       size = num c (snd decoded) 2
-    in let
       sliced = readResult c (snd size)
-    in let
       b = unhex (fst input)
     in (fst input, #[fst decoded, fst sliced], #[
       showResult (decodeBytes b) encode,
@@ -131,8 +123,6 @@ examples : () -> () ! Test
 examples u =
   let
     a = assertEq (encodeString "kiwi") "6b697769" "encode"
-  in let
     b = assertEq (showResult (decode "6b697769") encode) "ok 6b697769" "decode"
-  in let
     c = assertEq (showResult (decode "6b69776") encode) "error Odd number of digits" "odd"
   in assertEq (showResult (decode "zz") encode) "error Invalid character 'z' at position 0" "invalid"

@@ -6,5 +6,4 @@
 --   encodeString "kiwi"  -- "6b697769"
 --   decode "6b697769"    -- Ok #[107; 105; 119; 105]
 
-@pub
-use Hex.Hex.*
+@pub use Hex.Hex.*

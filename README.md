@@ -1,4 +1,4 @@
-# hex
+# Hex
 
 Encode bytes as hexadecimal text and decode it back, for
 [Idyll](https://github.com/idyll-org/Idyll).

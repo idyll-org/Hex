@@ -7,6 +7,7 @@ use Std.String as S
 use Std.Tuple (fst, snd)
 use Hex.Cases (cases)
 use Hex.Hex.*
+use Std.Collections.List (reverse, take)
 
 -- Every function below reads the cases from `c`, which is `cases` taken
 -- once: a top-level definition is computed again wherever it is used.
@@ -107,8 +108,7 @@ count c i n
 @test
 resultsMatchTheCrate : () -> () ! Test
 resultsMatchTheCrate u =
-  assertEq (Std.Collections.List.take 3 (Std.Collections.List.reverse (check cases 0 #[]))) #[
-  ] "cases where the port and hex differ"
+  assertEq (take 3 (reverse (check cases 0 #[]))) #[] "cases where the port and hex differ"
 
 @test
 allCasesAreRead : () -> () ! Test

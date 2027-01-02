@@ -13,7 +13,7 @@ use Std.Collections.List (reverse, take)
 -- once: a top-level definition is computed again wherever it is used.
 
 digit : String -> Int -> Int
-digit c i = stringByteAt c i - 48
+digit c i = S.byteOrStop c i - 48
 
 @terminating
 numFrom : String -> Int -> Int -> Int -> Int -> Int
@@ -35,7 +35,7 @@ hexValue c
   | otherwise = c - 87
 
 hexAt : String -> Int -> Int
-hexAt s i = hexValue (stringByteAt s i)
+hexAt s i = hexValue (S.byteOrStop s i)
 
 -- Bytes from their hex digits, independently of the package.
 unhex : String -> Array UInt8

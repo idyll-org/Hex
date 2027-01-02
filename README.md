@@ -26,14 +26,14 @@ Hex = { git = "https://github.com/idyll-org/Hex", branch = "main" }
 ## Use
 
 ```idris
-use Std.Bytes (bytesToString)
+use Std.Bytes as Bytes
 use Hex (encodeString, decode, errorMessage)
 
 example : (String, String)
 example =
   ( encodeString "kiwi",               -- "6b697769"
     case decode "6b69776g" of
-      Ok bytes -> bytesToString bytes
+      Ok bytes -> Bytes.toString bytes
       Err e -> errorMessage e          -- "Invalid character 'g' at position 7"
   )
 ```

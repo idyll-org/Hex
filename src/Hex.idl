@@ -5,8 +5,11 @@
 -- rust-hex Developers, and the Idyll port's authors. Dual-licensed under
 -- Apache-2.0 or MIT: see COPYRIGHT.
 
+use Std.Char as C
+use Std.String as S
+use Std.Collections.Array as Array
 use Std.St as St
-use Std.Bytes (stringToBytes, bytesToString)
+use Std.Bytes as Bytes
 use Hex.Tables (quotedBytes)
 
 -- Why hex text could not be decoded, or bytes encoded.
@@ -22,7 +25,7 @@ data FromHexError
 -- The length of the entry in `table` (`quotedBytes`) at `i`: 3 base-64
 -- digits.
 fieldAt : String -> Int -> Int
-fieldAt table i = let d = \k -> stringByteAt table (i + k) - 48 in (d 0 * 64 + d 1) * 64 + d 2
+fieldAt table i = let d = \k -> S.byteOrStop table (i + k) - 48 in (d 0 * 64 + d 1) * 64 + d 2
 
 -- Where the entry for byte `b` in `table` starts, looking from byte `k`'s at
 -- `at`.
@@ -39,7 +42,7 @@ quoted : Int -> String
 quoted b =
   let table = quotedBytes
       at = seek table b 0 0
-  in stringSlice table (at + 3) (at + 3 + fieldAt table at)
+  in S.slice table (at + 3) (at + 3 + fieldAt table at)
 
 -- The crate's text for `e`.
 @pub
@@ -47,39 +50,39 @@ errorMessage : FromHexError -> String
 errorMessage e =
   case e of
     FromHexError.InvalidHexCharacter c index ->
-      "Invalid character ${quoted (charCode c)} at position ${index}"
+      "Invalid character ${quoted (C.code c)} at position ${index}"
     FromHexError.OddLength -> "Odd number of digits"
     FromHexError.InvalidStringLength -> "Invalid string length"
 
 -- Each byte of `input` as two digits from `table`.
 digitsOf : String -> Array UInt8 -> Array UInt8
 digitsOf table input =
-  let n = arrayLen input
+  let n = Array.length input
   in St.freeze (St.forRange 0 n (\i buf ->
-    let b = toInt (arrayGetOr (toUInt8 0) input i)
-    in St.set (St.set buf (2 * i) (toUInt8 (stringByteAt table (b / 16)))) (2 * i + 1) (toUInt8 (stringByteAt table (b % 16)))) (St.newArray (2 * n) (toUInt8 0)))
+    let b = toInt (Array.getOr (toUInt8 0) input i)
+    in St.set (St.set buf (2 * i) (toUInt8 (S.byteOrStop table (b / 16)))) (2 * i + 1) (toUInt8 (S.byteOrStop table (b % 16)))) (St.newArray (2 * n) (toUInt8 0)))
 
 -- `input` as lower-case hex.
 @pub
 encode : Array UInt8 -> String
-encode input = bytesToString (digitsOf "0123456789abcdef" input)
+encode input = Bytes.toString (digitsOf "0123456789abcdef" input)
 
 -- `input` as upper-case hex.
 @pub
 encodeUpper : Array UInt8 -> String
-encodeUpper input = bytesToString (digitsOf "0123456789ABCDEF" input)
+encodeUpper input = Bytes.toString (digitsOf "0123456789ABCDEF" input)
 
 -- The UTF-8 of `s`, as lower-case hex.
 @pub
 encodeString : String -> String
-encodeString s = encode (stringToBytes s)
+encodeString s = encode (Bytes.fromString s)
 
 -- `input` as lower-case hex, written into an output `size` bytes long, which
 -- must be exactly twice `input`'s length.
 @pub
 encodeToSlice : Array UInt8 -> Int -> Result FromHexError String
 encodeToSlice input size
-  | arrayLen input * 2 != size = Err FromHexError.InvalidStringLength
+  | Array.length input * 2 != size = Err FromHexError.InvalidStringLength
   | otherwise = Ok (encode input)
 
 -- The value of hex digit `b`, which is at `index`.
@@ -88,13 +91,13 @@ val b index
   | c >= 65 and c <= 70 = Ok (c - 55)
   | c >= 97 and c <= 102 = Ok (c - 87)
   | c >= 48 and c <= 57 = Ok (c - 48)
-  | otherwise = Err (FromHexError.InvalidHexCharacter (charFromCode c) index)
+  | otherwise = Err (FromHexError.InvalidHexCharacter (C.fromCode c) index)
   where
     c = toInt b
 
 -- The digit at `i` of `input`, as `val` checks it.
 valAt : Array UInt8 -> Int -> Result FromHexError Int
-valAt input i = val (arrayGetOr (toUInt8 0) input i) i
+valAt input i = val (Array.getOr (toUInt8 0) input i) i
 
 -- The first bad digit of the pairs from pair `k` to `count`, in order.
 @terminating
@@ -129,18 +132,18 @@ decodePairs input count =
 @pub
 decodeBytes : Array UInt8 -> Result FromHexError (Array UInt8)
 decodeBytes input
-  | arrayLen input % 2 != 0 = Err FromHexError.OddLength
-  | otherwise = decodePairs input (arrayLen input / 2)
+  | Array.length input % 2 != 0 = Err FromHexError.OddLength
+  | otherwise = decodePairs input (Array.length input / 2)
 
 -- The hex digits of `text` as bytes.
 @pub
 decode : String -> Result FromHexError (Array UInt8)
-decode text = decodeBytes (stringToBytes text)
+decode text = decodeBytes (Bytes.fromString text)
 
 -- `input`'s hex digits as exactly `size` bytes.
 @pub
 decodeToSlice : Array UInt8 -> Int -> Result FromHexError (Array UInt8)
 decodeToSlice input size
-  | arrayLen input % 2 != 0 = Err FromHexError.OddLength
-  | arrayLen input / 2 != size = Err FromHexError.InvalidStringLength
+  | Array.length input % 2 != 0 = Err FromHexError.OddLength
+  | Array.length input / 2 != size = Err FromHexError.InvalidStringLength
   | otherwise = decodePairs input size
